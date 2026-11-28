@@ -32,6 +32,20 @@ disk_usage() {
 }
 
 is_running() { pgrep -f "main.py.*--port $COMFY_PORT" >/dev/null 2>&1; }
+autosync_running() { pgrep -f "bash .*autosync.sh" >/dev/null 2>&1; }
+
+start_autosync() {
+  if [ ! -f "$RCLONE_CONF" ]; then
+    warn "還沒設定 Drive 鑰匙，影片不會自動同步（設定方式：bash drive_sync.sh --setup）"
+    return
+  fi
+  if autosync_running; then
+    say "影片自動同步已經在跑了（每 $AUTO_SYNC_MINUTES 分鐘傳到 Drive 的 $DRIVE_OUTPUT_DIR）"
+    return
+  fi
+  nohup bash "$(dirname "$0")/autosync.sh" >>"$AUTOSYNC_LOG" 2>&1 &
+  say "已開啟影片自動同步：每 $AUTO_SYNC_MINUTES 分鐘傳到 Drive 的 $DRIVE_OUTPUT_DIR"
+}
 
 install_system_tools() {
   # Pod 每次重開，系統工具都會清空，所以每次都檢查一下
@@ -110,6 +124,7 @@ case "${1:-start}" in
     install_system_tools
     [ -f "$COMFY_DIR/.installed" ] || install_comfyui
     start_comfyui
+    start_autosync
     disk_usage
     ;;
   stop)
@@ -118,6 +133,12 @@ case "${1:-start}" in
     ;;
   status)
     if is_running; then say "ComfyUI 正在執行"; else say "ComfyUI 沒有在跑"; fi
+    if autosync_running; then
+      say "影片自動同步正在跑，最近的記錄："
+      tail -n 3 "$AUTOSYNC_LOG" 2>/dev/null
+    else
+      say "影片自動同步沒有在跑"
+    fi
     disk_usage
     ;;
   log)

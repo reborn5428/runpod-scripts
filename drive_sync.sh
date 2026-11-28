@@ -197,17 +197,40 @@ sync_models() {
 
 sync_nodes() {
   need_token
-  say "搬自訂節點 $DRIVE_NODES_DIR → custom_nodes"
-  rclone copy "$REMOTE:$DRIVE_NODES_DIR" "$COMFY_DIR/custom_nodes" \
-    --transfers 8 --checkers 16 -P
-  say "安裝各節點需要的套件"
-  local req
-  for req in "$COMFY_DIR"/custom_nodes/*/requirements.txt; do
-    [ -f "$req" ] || continue
-    echo "  - $(basename "$(dirname "$req")")"
-    "$VENV_DIR/bin/pip" install -q -r "$req" || warn "這個節點的套件沒裝成功：$req"
-  done
-  say "節點搬完了，請重新啟動 ComfyUI：bash setup.sh stop && bash setup.sh"
+  # 節點有幾千個小檔案，直接從 Drive 搬會被 Google 限速（要好幾天）。
+  # 所以只從 Drive 讀每個節點的 .git/config 拿到 GitHub 網址，再從 GitHub 下載最新版。
+  say "讀取 Drive 上 $DRIVE_NODES_DIR 的節點清單，改從 GitHub 安裝"
+  local n url failed=()
+  cd "$COMFY_DIR/custom_nodes"
+  while read -r n; do
+    case "$n" in __pycache__|ComfyUI-Manager|"") continue ;; esac
+    if [ -d "$n" ]; then
+      echo "  - $n 已經裝過，跳過"
+      continue
+    fi
+    url="$( { rclone cat "$REMOTE:$DRIVE_NODES_DIR/$n/.git/config" 2>/dev/null || true; } | awk '/url = /{print $3; exit}')"
+    if [ -z "$url" ]; then
+      failed+=("$n（Drive 上沒有記錄 GitHub 網址）")
+      continue
+    fi
+    say "安裝 $n"
+    if ! git clone -q --depth 1 "$url" "$n"; then
+      failed+=("$n（從 GitHub 下載失敗）")
+      continue
+    fi
+    if [ -f "$n/requirements.txt" ]; then
+      "$VENV_DIR/bin/pip" install -q -r "$n/requirements.txt" || warn "$n 的套件沒有全部裝成功"
+    fi
+    if [ -f "$n/install.py" ]; then
+      (cd "$n" && "$VENV_DIR/bin/python" install.py) || warn "$n 的 install.py 有錯誤，通常不影響使用"
+    fi
+  done < <(rclone lsf "$REMOTE:$DRIVE_NODES_DIR" --dirs-only | sed 's:/$::')
+
+  if [ ${#failed[@]} -gt 0 ]; then
+    warn "這些節點沒裝到，請在 ComfyUI 的 Manager → Install Missing Custom Nodes 補裝："
+    printf '    %s\n' "${failed[@]}"
+  fi
+  say "節點裝完了，請重新啟動 ComfyUI：bash setup.sh stop && sleep 5 && bash setup.sh"
 }
 
 case "${1:-}" in

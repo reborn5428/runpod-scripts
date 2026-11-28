@@ -83,14 +83,19 @@ bash drive_sync.sh --list
 ```bash
 bash drive_sync.sh
 ```
-只會搬 `config.sh` 裡 `WANTED_FILES` 列出的檔案（工作流程實際用到的），以及 `COMFYUI_AudioInput` 整個資料夾（搬到 ComfyUI 的 input）。
+只會搬 `config.sh` 裡 `WANTED_FILES` 列出的檔案（工作流程實際用到的），以及 `WHOLE_FOLDERS` 列的整個資料夾（`COMFYUI_AudioInput` → input、`COMFYUI_VAE_APPROX` → models/vae_approx）。
 要加新模型：在 `WANTED_FILES` 照格式多加一行，再跑一次 `bash drive_sync.sh`，已經搬過的會跳過。
 真的要整包搬：`bash drive_sync.sh --all`（全部約 210 GB，硬碟要先加大）。
 
-### 9.（需要的話）搬自訂節點
-如果打開 ComfyUI 後節點顯示紅色（缺少），有兩種方法：
-- 在 ComfyUI 右上角 **Manager → Install Missing Custom Nodes**
-- 或從 Drive 的 `custom_nodes` 搬：`bash drive_sync.sh --nodes`
+### 9. 安裝自訂節點
+```bash
+bash drive_sync.sh --nodes
+bash setup.sh stop && sleep 5 && bash setup.sh
+```
+它會讀 Drive 上 `custom_nodes` 裡每個節點的 GitHub 網址，**改從 GitHub 下載最新版**（直接從 Drive 搬幾千個小檔案會被 Google 限速）。
+找不到網址的節點，或工作流程打開後還有紅色節點：在 ComfyUI 右上角 **Manager → Install Missing Custom Nodes** 補裝。
+
+> 💡 **省錢**：第 5～9 步（安裝、搬模型、裝節點）都用不到 GPU。可以先開一台便宜的機器掛同一個硬碟來做，做完 Stop，要生成影片時再開 RTX PRO 6000。
 
 ---
 
@@ -103,15 +108,23 @@ bash setup.sh
 然後 RunPod 網頁 → **Connect** → 等 Port 8188 變 **Ready** → 點 **HTTP Service** 打開 ComfyUI。
 > 一般視窗出現 403 的話，改用**無痕視窗**（Ctrl+Shift+N）開同一個網址。
 
-### 生成完後
-```bash
-bash pack_output.sh          # 傳回 Drive 的 ComfyUI_Output（推薦）
-bash pack_output.sh --zip    # 或：打包成 zip，從 Jupyter 下載
-```
+### 影片會自動傳到 Drive
+`setup.sh` 啟動時會一起開**自動同步**：每 5 分鐘把新影片傳到 Drive 的 `ComfyUI_Output`（間隔可在 `config.sh` 的 `AUTO_SYNC_MINUTES` 改）。
+- 生成完直接關機也沒關係：影片留在永久硬碟，下次開機自動補傳
+- 想立刻傳：`bash pack_output.sh`；想打包下載：`bash pack_output.sh --zip`
 
 ### ⚠️ 最後一定要關機器
 RunPod 網頁 → **Pods** → 你的機器 → **Stop**。
 不關的話會一直扣錢（RTX PRO 6000 每小時約 2.7 美元）。
+
+下次要用：Pods → **Start**，再跑 `bash setup.sh`。
+如果 Start 時顯示沒有可用的 GPU：把這台 **Terminate**（只刪機器，永久硬碟不會刪），重新 Deploy 一台，一樣掛 `comfyui` 硬碟、port 填 `8888` 和 `8188`。
+
+| 按鈕 | 永久硬碟 |
+|---|---|
+| Pod 的 **Stop** | ✅ 保留 |
+| Pod 的 **Terminate** | ✅ 保留 |
+| Storage 頁面的 **Delete** | ❌ **全部不見，不要按** |
 
 ---
 
@@ -119,9 +132,9 @@ RunPod 網頁 → **Pods** → 你的機器 → **Stop**。
 
 | 指令 | 做什麼 |
 |---|---|
-| `bash setup.sh` | 啟動 ComfyUI |
+| `bash setup.sh` | 啟動 ComfyUI 和影片自動同步 |
 | `bash setup.sh stop` | 停止 ComfyUI |
-| `bash setup.sh status` | 看有沒有在跑、硬碟用了多少 |
+| `bash setup.sh status` | 看 ComfyUI、自動同步有沒有在跑，硬碟用了多少 |
 | `bash setup.sh log` | 看 ComfyUI 的記錄（出錯時用，Ctrl+C 離開） |
 | `bash drive_sync.sh` | 從 Drive 同步新模型（已經有的會跳過） |
 | `bash pack_output.sh` | 影片傳回 Drive |

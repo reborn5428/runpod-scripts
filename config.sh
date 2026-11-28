@@ -62,6 +62,7 @@ WANTED_FILES=(
 # 格式同 DRIVE_MAP
 WHOLE_FOLDERS=(
   "^COMFYUI_AudioInput$|input"
+  "^COMFYUI_VAE_APPROX$|models/vae_approx"
 )
 
 # 自訂節點所在的 Drive 資料夾（drive_sync.sh --nodes 才會用到）
@@ -69,6 +70,10 @@ DRIVE_NODES_DIR="custom_nodes"
 
 # 影片輸出要傳回的 Drive 資料夾
 DRIVE_OUTPUT_DIR="ComfyUI_Output"
+
+# 自動同步影片到 Drive 的間隔（分鐘），setup.sh 啟動時會一起開
+AUTO_SYNC_MINUTES=5
+AUTOSYNC_LOG="$WORKSPACE/autosync.log"
 
 # 讓 rclone 指令找得到設定檔與執行檔
 export PATH="$BIN_DIR:$PATH"
