@@ -26,9 +26,9 @@
 
 ### 3. 開機器（Pod）
 1. 在剛建的硬碟旁按 **Deploy**（或左邊 **Pods** → **Deploy**，並選這個硬碟）
-2. GPU 選 **A100**
+2. GPU 選 **RTX PRO 6000**（96 GB 顯存；A100 在 EUR-IS-1 沒有）
 3. Template 選 **RunPod PyTorch**
-4. 按 **Edit Template**，在 **Expose HTTP Ports** 加上 `8188`（用逗號跟原本的 8888 隔開，例如 `8888,8188`）
+4. 按 **Set overrides**，在 **Exposed HTTP ports** 第一格填 `8888`、下一格填 `8188`（一格一個，不能用逗號）
 5. **Deploy On-Demand**
 
 ### 4. 拿到腳本
@@ -83,9 +83,9 @@ bash drive_sync.sh --list
 ```bash
 bash drive_sync.sh
 ```
-50～100 GB 大概要等一段時間，畫面會顯示進度。
-
-> 省錢小技巧：搬模型不需要 A100。可以先開一台便宜的 GPU（例如 RTX A6000）掛同一個硬碟來搬，搬完關掉，再開 A100。
+只會搬 `config.sh` 裡 `WANTED_FILES` 列出的檔案（工作流程實際用到的），以及 `COMFYUI_AudioInput` 整個資料夾（搬到 ComfyUI 的 input）。
+要加新模型：在 `WANTED_FILES` 照格式多加一行，再跑一次 `bash drive_sync.sh`，已經搬過的會跳過。
+真的要整包搬：`bash drive_sync.sh --all`（全部約 210 GB，硬碟要先加大）。
 
 ### 9.（需要的話）搬自訂節點
 如果打開 ComfyUI 後節點顯示紅色（缺少），有兩種方法：
@@ -100,7 +100,8 @@ bash drive_sync.sh
 cd /workspace/runpod-scripts
 bash setup.sh
 ```
-然後 RunPod 網頁 → **Connect** → **HTTP Service [Port 8188]** 打開 ComfyUI。
+然後 RunPod 網頁 → **Connect** → 等 Port 8188 變 **Ready** → 點 **HTTP Service** 打開 ComfyUI。
+> 一般視窗出現 403 的話，改用**無痕視窗**（Ctrl+Shift+N）開同一個網址。
 
 ### 生成完後
 ```bash
@@ -110,7 +111,7 @@ bash pack_output.sh --zip    # 或：打包成 zip，從 Jupyter 下載
 
 ### ⚠️ 最後一定要關機器
 RunPod 網頁 → **Pods** → 你的機器 → **Stop**。
-不關的話會一直扣錢（A100 每小時約 2 美元）。
+不關的話會一直扣錢（RTX PRO 6000 每小時約 2.7 美元）。
 
 ---
 

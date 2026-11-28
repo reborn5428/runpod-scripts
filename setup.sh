@@ -28,7 +28,7 @@ check_volume() {
 
 disk_usage() {
   say "永久硬碟用量"
-  df -h "$WORKSPACE" | awk 'NR==1 || NR==2'
+  echo "目前使用：$(du -sh "$WORKSPACE" 2>/dev/null | cut -f1)（上限是你建立硬碟時設定的大小）"
 }
 
 is_running() { pgrep -f "main.py.*--port $COMFY_PORT" >/dev/null 2>&1; }
@@ -56,7 +56,7 @@ install_comfyui() {
 
   say "安裝 PyTorch"
   "$VENV_DIR/bin/pip" install -q torch torchvision torchaudio \
-    --index-url https://download.pytorch.org/whl/cu128
+    --index-url https://download.pytorch.org/whl/cu130
 
   say "安裝 ComfyUI 需要的套件"
   "$VENV_DIR/bin/pip" install -q -r "$COMFY_DIR/requirements.txt"

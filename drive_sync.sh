@@ -5,7 +5,8 @@
 #  用法：
 #    bash drive_sync.sh --setup   第一次：貼上 Drive 鑰匙（token）
 #    bash drive_sync.sh --list    先看 Drive 上有哪些資料夾、會搬到哪裡（不會真的搬）
-#    bash drive_sync.sh           開始搬（只搬新的，已經有的會跳過）
+#    bash drive_sync.sh           只搬 config.sh 裡 WANTED_FILES 列的檔案（已經有的會跳過）
+#    bash drive_sync.sh --all     整個資料夾全部搬（很大，硬碟要夠）
 #    bash drive_sync.sh --nodes   另外把 Drive 的 custom_nodes 也搬過來並安裝
 # =========================================================
 set -euo pipefail
@@ -95,6 +96,82 @@ list_plan() {
   done < <(resolve_folders)
 }
 
+sync_selected() {
+  need_token
+  if [ ! -d "$COMFY_DIR" ]; then
+    warn "還沒安裝 ComfyUI，請先執行：bash setup.sh"
+    exit 1
+  fi
+
+  say "在 Drive 資料夾裡找需要的檔案（含子資料夾，需要一點時間）"
+  local index; index="$(mktemp)"
+  local name dest pattern
+  while IFS='|' read -r name dest pattern; do
+    [ -n "$name" ] || continue
+    echo "  搜尋 $name ..."
+    rclone lsf -R --files-only --format "sp" --separator "|" "$REMOTE:$name" 2>/dev/null \
+      | grep -v '\.ipynb_checkpoints/' \
+      | sed "s:|:|$name/:" >>"$index" || true
+  done < <(resolve_folders)
+
+  local entry fname target match size path total=0 found=() missing=()
+  for entry in "${WANTED_FILES[@]}"; do
+    fname="${entry%%|*}"
+    target="${entry#*|}"
+    match="$(FNAME="$fname" awk -F'|' '{ n = split($2, p, "/"); if (p[n] == ENVIRON["FNAME"]) { print; exit } }' "$index")"
+    if [ -z "$match" ]; then
+      missing+=("$fname")
+      continue
+    fi
+    size="${match%%|*}"
+    path="${match#*|}"
+    total=$((total + size))
+    found+=("$path|$target|$fname|$size")
+  done
+  rm -f "$index"
+
+  say "找到 ${#found[@]} 個，合計約 $(awk -v b="$total" 'BEGIN { printf "%.1f GB", b / 1e9 }')"
+  for entry in "${found[@]}"; do
+    IFS='|' read -r path target fname size <<<"$entry"
+    printf '  %-55s → %s\n' "$fname" "$target"
+  done
+  if [ ${#missing[@]} -gt 0 ]; then
+    warn "Drive 上找不到這些檔案（請確認檔名或放在哪個資料夾）："
+    printf '    %s\n' "${missing[@]}"
+  fi
+
+  for entry in "${found[@]}"; do
+    IFS='|' read -r path target fname size <<<"$entry"
+    say "搬 $fname"
+    mkdir -p "$COMFY_DIR/$target"
+    rclone copyto "$REMOTE:$path" "$COMFY_DIR/$target/$fname" \
+      --drive-chunk-size 64M --multi-thread-streams 8 \
+      --stats 30s --stats-one-line -P
+  done
+  sync_whole_folders
+  say "模型搬完了"
+  echo "永久硬碟目前使用：$(du -sh "$WORKSPACE" 2>/dev/null | cut -f1)（上限是你建立硬碟時設定的大小）"
+}
+
+# 素材資料夾整包搬（例如參考音訊 → ComfyUI/input）
+sync_whole_folders() {
+  local all; all="$(rclone lsf "$REMOTE:" --dirs-only --max-depth 1 | sed 's:/$::')"
+  local entry pattern dest name
+  for entry in "${WHOLE_FOLDERS[@]}"; do
+    pattern="${entry%%|*}"
+    dest="${entry#*|}"
+    name="$(echo "$all" | grep -E "$pattern" | head -n 1 || true)"
+    if [ -z "$name" ]; then
+      warn "Drive 上找不到符合 $pattern 的資料夾，跳過"
+      continue
+    fi
+    say "搬整個資料夾 $name → $dest"
+    mkdir -p "$COMFY_DIR/$dest"
+    rclone copy "$REMOTE:$name" "$COMFY_DIR/$dest" \
+      --exclude '.ipynb_checkpoints/**' --transfers 8 --stats 30s --stats-one-line -P
+  done
+}
+
 sync_models() {
   need_token
   if [ ! -d "$COMFY_DIR" ]; then
@@ -113,8 +190,9 @@ sync_models() {
       --transfers 8 --checkers 16 --drive-chunk-size 64M \
       --stats 30s --stats-one-line -P
   done < <(resolve_folders)
+  sync_whole_folders
   say "模型搬完了"
-  df -h "$WORKSPACE" | awk 'NR==1 || NR==2'
+  echo "永久硬碟目前使用：$(du -sh "$WORKSPACE" 2>/dev/null | cut -f1)（上限是你建立硬碟時設定的大小）"
 }
 
 sync_nodes() {
@@ -136,6 +214,7 @@ case "${1:-}" in
   --setup) setup_token ;;
   --list)  list_plan ;;
   --nodes) sync_nodes ;;
-  "")      sync_models ;;
-  *) echo "用法：bash drive_sync.sh [--setup|--list|--nodes]"; exit 1 ;;
+  --all)   sync_models ;;
+  "")      sync_selected ;;
+  *) echo "用法：bash drive_sync.sh [--setup|--list|--all|--nodes]"; exit 1 ;;
 esac
