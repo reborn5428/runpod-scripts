@@ -9,6 +9,8 @@
 #    bash setup.sh stop     停止 ComfyUI
 #    bash setup.sh status   看 ComfyUI 有沒有在跑、硬碟用量
 #    bash setup.sh log      看 ComfyUI 的即時記錄（按 Ctrl+C 離開）
+#    bash setup.sh sync-off 關閉影片自動同步到 Drive
+#    bash setup.sh sync-on  打開影片自動同步到 Drive
 # =========================================================
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
@@ -35,6 +37,10 @@ is_running() { pgrep -f "main.py.*--port $COMFY_PORT" >/dev/null 2>&1; }
 autosync_running() { pgrep -f "bash .*autosync.sh" >/dev/null 2>&1; }
 
 start_autosync() {
+  if [ -f "$AUTOSYNC_OFF_FLAG" ]; then
+    say "影片自動同步是關閉的（要打開：bash setup.sh sync-on）"
+    return
+  fi
   if [ ! -f "$RCLONE_CONF" ]; then
     warn "還沒設定 Drive 鑰匙，影片不會自動同步（設定方式：bash drive_sync.sh --setup）"
     return
@@ -144,8 +150,18 @@ case "${1:-start}" in
   log)
     tail -f "$LOG_FILE"
     ;;
+  sync-off)
+    touch "$AUTOSYNC_OFF_FLAG"
+    pkill -f "bash .*autosync.sh" 2>/dev/null || true
+    say "已關閉影片自動同步（以後開機也不會自動開）"
+    echo "想傳的時候手動執行：bash pack_output.sh"
+    ;;
+  sync-on)
+    rm -f "$AUTOSYNC_OFF_FLAG"
+    start_autosync
+    ;;
   *)
-    echo "用法：bash setup.sh [start|stop|status|log]"
+    echo "用法：bash setup.sh [start|stop|status|log|sync-on|sync-off]"
     exit 1
     ;;
 esac

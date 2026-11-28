@@ -112,6 +112,7 @@ bash setup.sh
 `setup.sh` 啟動時會一起開**自動同步**：每 5 分鐘把新影片傳到 Drive 的 `ComfyUI_Output`（間隔可在 `config.sh` 的 `AUTO_SYNC_MINUTES` 改）。
 - 生成完直接關機也沒關係：影片留在永久硬碟，下次開機自動補傳
 - 想立刻傳：`bash pack_output.sh`；想打包下載：`bash pack_output.sh --zip`
+- 不想自動傳：`bash setup.sh sync-off`（以後開機也維持關閉）；要再打開：`bash setup.sh sync-on`
 
 ### ⚠️ 最後一定要關機器
 RunPod 網頁 → **Pods** → 你的機器 → **Stop**。

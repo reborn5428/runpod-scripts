@@ -74,6 +74,8 @@ DRIVE_OUTPUT_DIR="ComfyUI_Output"
 # 自動同步影片到 Drive 的間隔（分鐘），setup.sh 啟動時會一起開
 AUTO_SYNC_MINUTES=5
 AUTOSYNC_LOG="$WORKSPACE/autosync.log"
+# 這個檔案存在 = 自動同步關閉（用 bash setup.sh sync-off / sync-on 切換）
+AUTOSYNC_OFF_FLAG="$WORKSPACE/.autosync_off"
 
 # 讓 rclone 指令找得到設定檔與執行檔
 export PATH="$BIN_DIR:$PATH"
