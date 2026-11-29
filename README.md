@@ -21,7 +21,7 @@
 
 ### 2. 租永久硬碟
 1. 左邊 **Storage** → **New Network Volume**
-2. **Data Center**：選一個有 **A100** 的地點（最好 L40S、H100 也有）
+2. **Data Center**：選一個有大顯存 GPU 的地點，看右邊 Availability 選 **Med** 以上的（目前用的是 **EUR-IS-1**，有 RTX PRO 6000）
 3. **Name**：`comfyui`
 4. **Size**：`150`
 5. **Create**
@@ -110,10 +110,12 @@ bash setup.sh
 然後 RunPod 網頁 → **Connect** → 等 Port 8188 變 **Ready** → 點 **HTTP Service** 打開 ComfyUI。
 > 一般視窗出現 403 的話，改用**無痕視窗**（Ctrl+Shift+N）開同一個網址。
 
-### 影片會自動傳到 Drive
-`setup.sh` 啟動時會一起開**自動同步**：每 5 分鐘把新影片傳到 Drive 的 `ComfyUI_Output`（間隔可在 `config.sh` 的 `AUTO_SYNC_MINUTES` 改）。
+### 影片傳到 Drive（自動同步，目前預設關閉）
+打開後，`setup.sh` 啟動時會一起開**自動同步**：每 5 分鐘把新影片傳到 Drive 的 `ComfyUI_Output`（間隔可在 `config.sh` 的 `AUTO_SYNC_MINUTES` 改）。
 - 生成完直接關機也沒關係：影片留在永久硬碟，下次開機自動補傳
-- 想立刻傳：`bash pack_output.sh`；想打包下載：`bash pack_output.sh --zip`
+- 想立刻傳：`bash pack_output.sh`
+- 打包下載：`bash pack_output.sh --video`（只打包影片）或 `--zip`（整個 output）
+- 下載確認後清空：`bash pack_output.sh --clean`（會先問你確認）
 - 不想自動傳：`bash setup.sh sync-off`（以後開機也維持關閉）；要再打開：`bash setup.sh sync-on`
 
 ### ⚠️ 最後一定要關機器
@@ -121,7 +123,7 @@ RunPod 網頁 → **Pods** → 你的機器 → **Stop**。
 不關的話會一直扣錢（RTX PRO 6000 每小時約 2.7 美元）。
 
 下次要用：Pods → **Start**，再跑 `bash setup.sh`。
-如果 Start 時顯示沒有可用的 GPU：把這台 **Terminate**（只刪機器，永久硬碟不會刪），重新 Deploy 一台，一樣掛 `comfyui` 硬碟、port 填 `8888` 和 `8188`。
+如果 Start 時顯示 **Your Pod's GPUs are no longer available**：選 **Automatically migrate your Pod data**，會自動開一台一樣設定的新機器（ComfyUI 網址會變，從 Connect 點進去）。舊機器用 **⋮ → Terminate** 刪掉即可，永久硬碟不會刪。
 
 | 按鈕 | 永久硬碟 |
 |---|---|
@@ -141,6 +143,9 @@ RunPod 網頁 → **Pods** → 你的機器 → **Stop**。
 | `bash setup.sh log` | 看 ComfyUI 的記錄（出錯時用，Ctrl+C 離開） |
 | `bash drive_sync.sh` | 從 Drive 同步新模型（已經有的會跳過） |
 | `bash pack_output.sh` | 影片傳回 Drive |
+| `bash pack_output.sh --video` | 只打包影片成 zip，從 Jupyter 下載 |
+| `bash pack_output.sh --clean` | 清空 output 和 zip（下載確認後再用） |
+| `bash setup.sh sync-on` / `sync-off` | 打開／關閉自動傳 Drive |
 
 ## 要記得的事
 - **機器**：不關會一直扣錢，用完一定要 Stop
