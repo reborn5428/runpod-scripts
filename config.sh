@@ -51,6 +51,7 @@ WANTED_FILES=(
   "RealESRGAN_x2plus.pth|models/upscale_models"
   # LoRA
   "MysticXXX_MMH3-V4.safetensors|models/loras"
+  "MysticXXX_MMH3-V5.safetensors|models/loras"
   "H3_VBVR_Pro_attn_only.safetensors|models/loras"
   "H3_Motion_BoosterV2.safetensors|models/loras"
   "H3_Slop_Twerk_LoRa_V0.2_epoch_6.safetensors|models/loras"
