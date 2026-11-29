@@ -2,6 +2,8 @@
 
 用 RunPod 跑 ComfyUI，模型從 Google Drive 搬過來，影片傳回 Drive。
 
+> 📌 **已經設定好了、只想看每天怎麼用 → [每日操作小抄](每日操作.md)**
+
 | 檔案 | 用途 |
 |---|---|
 | `setup.sh` | 安裝並啟動 ComfyUI |
